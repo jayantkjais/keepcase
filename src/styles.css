@@ -87,7 +87,8 @@
   transform: scale(0.97);
 }
 
-.keepcase-dialog[data-state="ready"] [data-case-close] {
+.keepcase-dialog:is([data-state="loading"], [data-state="ready"])
+  [data-case-close] {
   opacity: 1;
 }
 
