@@ -69,7 +69,7 @@ export class FakeViewer implements CaseViewer {
     const previous = this.shown[this.shown.length - 1];
     this.shown.push({ item: shown, hooks });
     previous?.hooks.onClosed?.();
-    if (!loader.slowCovers) hooks.onShown?.();
+    hooks.onShown?.();
   }
 }
 
@@ -77,12 +77,10 @@ export const loader = {
   viewers: [] as FakeViewer[],
   error: null as Error | null,
   script: null as Promise<void> | null,
-  slowCovers: false,
   reset() {
     loader.viewers = [];
     loader.error = null;
     loader.script = null;
-    loader.slowCovers = false;
     watching.clear();
     document.body.replaceChildren();
   },
