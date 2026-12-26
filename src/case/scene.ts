@@ -377,7 +377,8 @@ export function createCaseScene(
 
     if (active) {
       if (!raf) snapSprings(springs, currentTarget());
-      invalidate();
+      pose();
+      render();
     }
   };
 
