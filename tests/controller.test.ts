@@ -53,6 +53,7 @@ function fakeScene() {
 
 let scene: ReturnType<typeof fakeScene>;
 const failing = new Set<string>();
+const withoutCors = new Set<string>();
 
 await mock.module("../src/case/scene", () => ({
   createCaseScene: () => (scene = fakeScene()),
@@ -66,12 +67,15 @@ let container: HTMLElement;
 
 beforeEach(() => {
   failing.clear();
+  withoutCors.clear();
   clearImageCache();
   container = document.body.appendChild(document.createElement("div"));
   globalThis.Image = class {
     src = "";
+    crossOrigin: string | null = null;
     async decode() {
-      if (failing.has(this.src)) throw new Error("no image");
+      const blocked = this.crossOrigin !== null && withoutCors.has(this.src);
+      if (blocked || failing.has(this.src)) throw new Error("no image");
     }
   } as unknown as typeof Image;
 });
@@ -155,6 +159,15 @@ test("a cover that fails to load is reported and closes the case", async () => {
   await settle();
   expect(onError).toHaveBeenCalledTimes(1);
   expect(hooks.onClosed).toHaveBeenCalledTimes(1);
+  expect(hooks.onShown).not.toHaveBeenCalled();
+});
+
+test("a cover that redirects to a server without CORS is reported", async () => {
+  withoutCors.add("/a.png");
+  const onError = mock(() => {});
+  const { hooks } = await shown({ onError });
+  await settle();
+  expect(onError).toHaveBeenCalledTimes(1);
   expect(hooks.onShown).not.toHaveBeenCalled();
 });
 
