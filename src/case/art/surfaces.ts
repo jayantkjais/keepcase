@@ -32,6 +32,7 @@ export interface SurfaceTextures {
   baseRelief: CanvasTexture;
   lidRelief: CanvasTexture;
   discData: CanvasTexture;
+  redraw: () => void;
   dispose: () => void;
 }
 
@@ -341,21 +342,36 @@ function createDiscData() {
   return canvasToDataTexture(canvas);
 }
 
-export function createSurfaceTextures(): SurfaceTextures {
-  const textures = {
-    filmNormal: createFilmNormal(),
-    grain: createGrainNormal(),
+function drawSurfaces() {
+  return {
     contactShadow: createContactShadowTexture(),
-    radialDirections: createRadialDirections(),
     hubPrint: createHubPrintTexture(),
     filmWear: createFilmWear(),
     baseRelief: createRelief(false),
     lidRelief: createRelief(true),
     discData: createDiscData(),
   };
+}
+
+export function createSurfaceTextures(): SurfaceTextures {
+  const drawn = drawSurfaces();
+  const textures = {
+    ...drawn,
+    filmNormal: createFilmNormal(),
+    grain: createGrainNormal(),
+    radialDirections: createRadialDirections(),
+  };
 
   return {
     ...textures,
+    redraw() {
+      const fresh = drawSurfaces();
+      for (const key of Object.keys(drawn) as (keyof typeof drawn)[]) {
+        disposeTexture(drawn[key]);
+        drawn[key].image = fresh[key].image;
+        drawn[key].needsUpdate = true;
+      }
+    },
     dispose() {
       for (const texture of Object.values(textures)) disposeTexture(texture);
     },

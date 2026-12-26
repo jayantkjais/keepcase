@@ -132,3 +132,40 @@ test("destroying while loading leaves nothing behind", async () => {
   await settle();
   expect(loader.viewers).toHaveLength(0);
 });
+
+const holdScript = () => {
+  const script = Promise.withResolvers<void>();
+  loader.script = script.promise;
+  return async () => {
+    script.resolve();
+    await settle();
+  };
+};
+const pressEscape = () =>
+  dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+
+test("a dialog dismissed while the viewer loads stays closed", async () => {
+  const release = holdScript();
+  const cases = attach();
+  button("a").click();
+  expect(dialog().getAttribute("aria-label")).toBe("Game a");
+  pressEscape();
+  expect(dialog().open).toBe(false);
+  expect(document.activeElement).toBe(button("a"));
+  await release();
+  expect(dialog().open).toBe(false);
+  expect(loader.viewers[0].shown).toHaveLength(0);
+  cases.destroy();
+});
+
+test("a trigger reopened while the viewer loads is shown once", async () => {
+  const release = holdScript();
+  const cases = attach();
+  button("a").click();
+  pressEscape();
+  button("a").click();
+  await release();
+  expect(dialog().open).toBe(true);
+  expect(loader.viewers[0].shown).toHaveLength(1);
+  cases.destroy();
+});

@@ -2,6 +2,7 @@ import {
   BackSide,
   DataTexture,
   DoubleSide,
+  type IUniform,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -44,7 +45,7 @@ function pixel(value: number) {
 export function createSharedMaterials(
   surfaces: SurfaceTextures,
   occlusion: { base: Texture; lid: Texture },
-  sparks: Texture
+  sparks: IUniform<Texture>
 ) {
   const white1x1 = pixel(255);
   const black1x1 = pixel(0);
@@ -184,7 +185,7 @@ type TextureSlot =
 export function createCaseMaterials(
   { white1x1: placeholder, black1x1 }: SharedMaterials,
   surfaces: SurfaceTextures,
-  sparks: Texture
+  sparks: IUniform<Texture>
 ) {
   const cover = createFilmMaterial(placeholder, surfaces);
   const foil = {
@@ -294,6 +295,9 @@ export function createCaseMaterials(
       spine.map = own("spine", spineTex);
       back.color.set(backColor);
       label.color.set("#1a1a1a");
+    },
+    setSpine(texture: Texture) {
+      spine.map = own("spine", texture);
     },
     setBack(texture: Texture) {
       back.map = own("back", texture);

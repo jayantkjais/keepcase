@@ -39,6 +39,7 @@ export function createViewerInput(
   callbacks: ViewerInputCallbacks
 ) {
   let drag: {
+    pointerId: number;
     startX: number;
     startY: number;
     x: number;
@@ -89,9 +90,11 @@ export function createViewerInput(
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (drag || e.button > 0) return;
+    if (e.button > 0) return;
+    if (drag && target.hasPointerCapture(drag.pointerId)) return;
     moved = false;
     drag = {
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       x: e.clientX,
@@ -100,6 +103,9 @@ export function createViewerInput(
     };
     if (e.isTrusted) target.setPointerCapture(e.pointerId);
   };
+
+  const isOtherPointer = (e: PointerEvent) =>
+    drag !== null && drag.pointerId !== e.pointerId;
 
   const track = (e: PointerEvent) => {
     const rect = target.getBoundingClientRect();
@@ -111,6 +117,7 @@ export function createViewerInput(
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    if (isOtherPointer(e)) return;
     track(e);
     if (drag) {
       const dx = e.clientX - drag.x;
@@ -133,6 +140,7 @@ export function createViewerInput(
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    if (isOtherPointer(e)) return;
     const released = drag;
     const wasMoved = moved;
     drag = null;
@@ -147,7 +155,8 @@ export function createViewerInput(
     callbacks.onPress(callbacks.hitTest(e.clientX, e.clientY));
   };
 
-  const onPointerLeave = () => {
+  const onPointerLeave = (e: PointerEvent) => {
+    if (isOtherPointer(e)) return;
     if (drag && moved) {
       callbacks.onRelease(0);
       callbacks.onPitch(0);
@@ -158,13 +167,14 @@ export function createViewerInput(
     callbacks.onHoverChange(null);
   };
 
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: PointerEvent) => {
+    if (isOtherPointer(e)) return;
     if (drag && moved) {
       callbacks.onCancel();
       callbacks.onPitch(0);
     }
     drag = null;
-    onPointerLeave();
+    onPointerLeave(e);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

@@ -50,6 +50,7 @@ export class FakeViewer implements CaseViewer {
   setPlastic = mock((_finish: { color?: string; translucent?: boolean }) => {});
   destroy = mock(() => {});
   requestClose = mock(() => {
+    if (!this.last) return;
     const { hooks } = this.last;
     hooks.onClosing?.();
     hooks.onClosed?.();
@@ -75,9 +76,11 @@ export class FakeViewer implements CaseViewer {
 export const loader = {
   viewers: [] as FakeViewer[],
   error: null as Error | null,
+  script: null as Promise<void> | null,
   reset() {
     loader.viewers = [];
     loader.error = null;
+    loader.script = null;
     watching.clear();
     document.body.replaceChildren();
   },
@@ -85,6 +88,7 @@ export const loader = {
 
 await mock.module("../src/load", () => ({
   async loadCreateCaseViewer() {
+    await loader.script;
     if (loader.error) throw loader.error;
     return (container: HTMLElement, options: CaseViewerOptions) => {
       const viewer = new FakeViewer(container, options);

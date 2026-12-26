@@ -123,7 +123,7 @@ export function applySharpPrint(material: MeshPhysicalMaterial) {
 }
 
 export interface GratingOptions {
-  light: Texture;
+  light: IUniform<Texture>;
   pitch: number;
   strength: number;
   blur: number;
@@ -131,7 +131,7 @@ export interface GratingOptions {
 
 function gratingUniforms({ light, pitch, strength, blur }: GratingOptions) {
   return {
-    gratingLight: { value: light },
+    gratingLight: light,
     gratingPitch: { value: pitch },
     gratingStrength: { value: strength },
     gratingBlur: { value: blur },

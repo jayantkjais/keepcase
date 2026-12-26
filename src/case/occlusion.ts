@@ -90,7 +90,14 @@ export function bakeOcclusion(
   renderer: WebGLRenderer,
   geometry: BufferGeometry,
   inward: 1 | -1,
-  relief: Texture
+  relief: Texture,
+  baked = new WebGLRenderTarget(WIDTH, HEIGHT, {
+    minFilter: LinearMipmapLinearFilter,
+    magFilter: LinearFilter,
+    generateMipmaps: true,
+    anisotropy: 4,
+    depthBuffer: false,
+  })
 ) {
   const halfSize = new Vector2(CASE_WIDTH / 2, CASE_HEIGHT / 2);
   const camera = new Camera();
@@ -100,13 +107,6 @@ export function bakeOcclusion(
       : HalfFloatType,
     minFilter: NearestFilter,
     magFilter: NearestFilter,
-  });
-  const baked = new WebGLRenderTarget(WIDTH, HEIGHT, {
-    minFilter: LinearMipmapLinearFilter,
-    magFilter: LinearFilter,
-    generateMipmaps: true,
-    anisotropy: 4,
-    depthBuffer: false,
   });
 
   const heightMaterial = new RawShaderMaterial({
