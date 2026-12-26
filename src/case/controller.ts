@@ -41,6 +41,15 @@ interface Session {
   back: CaseBackDetails | null;
 }
 
+interface Grab {
+  session: Session;
+  spin: number;
+  discTurn: number;
+  reopen: boolean;
+  arrived: boolean;
+  inspecting: boolean;
+}
+
 async function loadImages(urls: string[], options?: { cache?: boolean }) {
   const loaded = await Promise.all(
     urls.map((url) => loadImage(url, options).catch(() => null))
@@ -79,6 +88,7 @@ export function createCaseViewer(
   let destroyed = false;
   let current: Session | null = null;
   let displayed: Session | null = null;
+  let grabbed: Grab | null = null;
   let announcedId: string | null = null;
   let stepDirection: 1 | -1 = 1;
   const knownDetails = new Map<string, Promise<CaseBackDetails>>();
@@ -134,6 +144,14 @@ export function createCaseViewer(
 
   const turn = (radians: number) => {
     if (!current || isBusy()) return;
+    grabbed ??= {
+      session: current,
+      spin: scene.getSpin(),
+      discTurn: scene.getDiscTurn(),
+      reopen: current.reopen,
+      arrived: false,
+      inspecting: current.inspecting,
+    };
     current.reopen = false;
     if (current.inspecting) {
       scene.setDiscTurn(scene.getDiscTurn() + radians, true);
@@ -149,6 +167,22 @@ export function createCaseViewer(
     } else {
       scene.setSpin(snapToFace(scene.getSpin() + glide, FACE_SNAP));
     }
+  };
+
+  const cancelTurn = () => {
+    if (
+      !current ||
+      isBusy() ||
+      grabbed?.session !== current ||
+      grabbed.inspecting !== current.inspecting
+    ) {
+      release(0);
+      return;
+    }
+    current.reopen = grabbed.reopen;
+    if (current.inspecting) scene.setDiscTurn(grabbed.discTurn);
+    else scene.setSpin(grabbed.spin);
+    if (grabbed.reopen && grabbed.arrived) setOpen(true);
   };
 
   const flip = () => {
@@ -249,9 +283,13 @@ export function createCaseViewer(
   const input = createViewerInput(box, {
     isBusy,
     hitTest: scene.hitTest,
+    onGrab() {
+      grabbed = null;
+    },
     onTurn: turn,
     onPitch: scene.setPitch,
     onRelease: release,
+    onCancel: cancelTurn,
     onPress: press,
     onToggle: toggle,
     onFlip: flip,
@@ -334,8 +372,9 @@ export function createCaseViewer(
       if (current?.closing) finish(current);
     };
     const onArrived = () => {
-      if (session !== current || session.closing || !session.reopen) return;
-      setOpen(true);
+      if (session !== current || session.closing) return;
+      if (session.reopen) setOpen(true);
+      else if (grabbed?.session === session) grabbed.arrived = true;
     };
     session.img = cover;
     if (swap) {

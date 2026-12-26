@@ -4,7 +4,12 @@ import { createViewerInput } from "../src/case/input";
 function setup(captured: boolean) {
   const target = document.createElement("div");
   target.hasPointerCapture = () => captured;
-  const calls = { onTurn: mock(), onPitch() {}, onRelease: mock() };
+  const calls = {
+    onGrab() {},
+    onTurn: mock(),
+    onPitch() {},
+    onRelease: mock(),
+  };
   createViewerInput(target, calls as never);
   const fire = (type: string, pointerId: number, clientX: number) =>
     target.dispatchEvent(

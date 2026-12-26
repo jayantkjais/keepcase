@@ -19,9 +19,11 @@ function isSpinKey(key: string): key is SpinKey {
 interface ViewerInputCallbacks {
   isBusy: () => boolean;
   hitTest: (clientX: number, clientY: number) => Hit;
+  onGrab: () => void;
   onTurn: (radians: number) => void;
   onPitch: (radians: number) => void;
   onRelease: (glide: number) => void;
+  onCancel: () => void;
   onPress: (hit: Hit) => void;
   onToggle: () => void;
   onFlip: () => void;
@@ -124,8 +126,11 @@ export function createViewerInput(
       drag.x = e.clientX;
       drag.t = e.timeStamp;
       const travelY = e.clientY - drag.startY;
-      moved ||= Math.hypot(e.clientX - drag.startX, travelY) > DRAG_SLOP;
-      if (!moved) return;
+      if (!moved) {
+        if (Math.hypot(e.clientX - drag.startX, travelY) <= DRAG_SLOP) return;
+        moved = true;
+        callbacks.onGrab();
+      }
       callbacks.onTurn(dx * RAD_PER_PX);
       callbacks.onPitch(rubberBand(travelY * PITCH_PER_PX, PITCH_LIMIT));
       return;
@@ -162,6 +167,16 @@ export function createViewerInput(
     callbacks.onHoverChange(null);
   };
 
+  const onPointerCancel = (e: PointerEvent) => {
+    if (isOtherPointer(e)) return;
+    if (drag && moved) {
+      callbacks.onCancel();
+      callbacks.onPitch(0);
+    }
+    drag = null;
+    onPointerLeave(e);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -195,7 +210,7 @@ export function createViewerInput(
   target.addEventListener("pointermove", onPointerMove);
   target.addEventListener("pointerup", onPointerUp);
   target.addEventListener("pointerleave", onPointerLeave);
-  target.addEventListener("pointercancel", onPointerLeave);
+  target.addEventListener("pointercancel", onPointerCancel);
   target.addEventListener("keydown", onKeyDown);
   target.addEventListener("keyup", onKeyUp);
   target.addEventListener("blur", stopSpin);
@@ -206,7 +221,7 @@ export function createViewerInput(
     target.removeEventListener("pointermove", onPointerMove);
     target.removeEventListener("pointerup", onPointerUp);
     target.removeEventListener("pointerleave", onPointerLeave);
-    target.removeEventListener("pointercancel", onPointerLeave);
+    target.removeEventListener("pointercancel", onPointerCancel);
     target.removeEventListener("keydown", onKeyDown);
     target.removeEventListener("keyup", onKeyUp);
     target.removeEventListener("blur", stopSpin);

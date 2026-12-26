@@ -52,3 +52,7 @@ A function is measured again on the way back, in case the page has moved. A plai
 ## Padding
 
 Add CSS `padding` to the container to keep the case clear of your own UI. The canvas still fills the container, but the case is sized and centered inside the padding.
+
+## Touch
+
+On a touch screen, a vertical swipe on the case scrolls the page. If the container fills the screen and there is nothing to scroll, set `touch-action: none` on it, so that a vertical drag tilts the case instead.

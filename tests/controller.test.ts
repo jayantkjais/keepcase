@@ -182,3 +182,36 @@ test("destroy frees the scene once and ignores later calls", async () => {
   expect(scene.showCase).toHaveBeenCalledTimes(1);
   expect(box()).toBeNull();
 });
+
+test("only an inline case lets a vertical swipe scroll the page", async () => {
+  const style = container.appendChild(document.createElement("style"));
+  style.textContent = await Bun.file("src/styles.css").text();
+  await shown();
+  const touchAction = () =>
+    getComputedStyle(box()).getPropertyValue("touch-action");
+  expect(touchAction()).toBe("pan-y");
+  container.classList.add("keepcase-dialog");
+  expect(touchAction()).toBe("none");
+});
+
+test("a swipe that turns into a scroll leaves the case as it was", async () => {
+  const { viewer } = await shown();
+  press("Enter");
+  let arrive = () => {};
+  scene.swapCase.mockImplementation((...args) => {
+    args[4]();
+    arrive = args[5];
+  });
+  viewer.show(item("b"));
+  await settle();
+  scene.setSpin(1.5);
+  const swipe = { pointerType: "touch", clientX: 0, clientY: 0 };
+  box().dispatchEvent(new PointerEvent("pointerdown", swipe));
+  box().dispatchEvent(
+    new PointerEvent("pointermove", { ...swipe, clientX: 10, clientY: -20 })
+  );
+  arrive();
+  box().dispatchEvent(new PointerEvent("pointercancel", swipe));
+  expect(scene.getSpin()).toBe(1.5);
+  expect(box().getAttribute("aria-pressed")).toBe("true");
+});
