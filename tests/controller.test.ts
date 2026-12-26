@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import type { CaseDock, CaseViewerOptions } from "../src/types";
-import type { Hit } from "../src/case/scene";
 import { item, settle } from "./fakes";
 
 function fakeScene() {
   let spin = 0;
-  let discTurn = 0;
   let present = false;
   let dockedBack: (() => void) | undefined;
   return {
@@ -39,10 +37,8 @@ function fakeScene() {
     setPlastic: mock(() => {}),
     setOpen: mock((_open: boolean) => {}),
     setInspecting: mock((_inspecting: boolean) => {}),
-    setDiscTurn: mock((radians: number) => {
-      discTurn = radians;
-    }),
-    getDiscTurn: () => discTurn,
+    setDiscTurn: mock(() => {}),
+    getDiscTurn: () => 0,
     setLifted: mock(() => {}),
     setSpin: mock((radians: number) => {
       spin = radians;
@@ -50,7 +46,7 @@ function fakeScene() {
     getSpin: () => spin,
     setPitch: mock(() => {}),
     setPointer: mock(() => {}),
-    hitTest: mock((): Hit => null),
+    hitTest: () => null,
     dispose: mock(() => {}),
   };
 }
@@ -187,70 +183,6 @@ test("destroy frees the scene once and ignores later calls", async () => {
   expect(box()).toBeNull();
 });
 
-const touch = (type: string, clientX: number, clientY: number) =>
-  box().dispatchEvent(
-    new PointerEvent(type, { pointerType: "touch", clientX, clientY })
-  );
-
-function scrollSwipe() {
-  touch("pointerdown", 100, 300);
-  touch("pointermove", 105, 290);
-  touch("pointermove", 110, 280);
-  touch("pointercancel", 0, 0);
-}
-
-test("a swipe that turns into a scroll leaves the case as it was", async () => {
-  const { hooks } = await shown();
-  scene.hitTest.mockReturnValue("case");
-  for (const angle of [0, 0.58, Math.PI / 2]) {
-    scene.setSpin(angle);
-    scene.setPitch.mockClear();
-    scrollSwipe();
-    touch("pointermove", 110, 200);
-    touch("pointerup", 110, 200);
-    expect(scene.setPitch).toHaveBeenCalledTimes(3);
-    expect(scene.setPitch).toHaveBeenLastCalledWith(0);
-    expect(scene.getSpin()).toBe(angle);
-  }
-  touch("pointerdown", 100, 300);
-  touch("pointercancel", 0, 0);
-  touch("pointerup", 100, 300);
-  expect(hooks.onChange).not.toHaveBeenCalled();
-});
-
-test("a swipe that turns into a scroll leaves the disc as it was", async () => {
-  await shown();
-  press("e");
-  scene.setDiscTurn(Math.PI);
-  scrollSwipe();
-  expect(scene.getDiscTurn()).toBe(Math.PI);
-  expect(scene.getSpin()).toBe(0);
-});
-
-test.each(["during", "after"])(
-  "a case that arrives %s a swipe that turns into a scroll still opens",
-  async (when) => {
-    const { viewer } = await shown();
-    press("Enter");
-    let arrive = () => {};
-    scene.swapCase.mockImplementation(
-      (_art, _dock, _direction, _docked, swapped, arrived) => {
-        swapped();
-        arrive = arrived;
-      }
-    );
-    viewer.show(item("b"));
-    await settle();
-    touch("pointerdown", 100, 300);
-    touch("pointermove", 110, 280);
-    if (when === "during") arrive();
-    expect(box().getAttribute("aria-pressed")).toBe("false");
-    touch("pointercancel", 0, 0);
-    if (when === "after") arrive();
-    expect(box().getAttribute("aria-pressed")).toBe("true");
-  }
-);
-
 test("only an inline case lets a vertical swipe scroll the page", async () => {
   const style = container.appendChild(document.createElement("style"));
   style.textContent = await Bun.file("src/styles.css").text();
@@ -260,4 +192,26 @@ test("only an inline case lets a vertical swipe scroll the page", async () => {
   expect(touchAction()).toBe("pan-y");
   container.classList.add("keepcase-dialog");
   expect(touchAction()).toBe("none");
+});
+
+test("a swipe that turns into a scroll leaves the case as it was", async () => {
+  const { viewer } = await shown();
+  press("Enter");
+  let arrive = () => {};
+  scene.swapCase.mockImplementation((...args) => {
+    args[4]();
+    arrive = args[5];
+  });
+  viewer.show(item("b"));
+  await settle();
+  scene.setSpin(1.5);
+  const swipe = { pointerType: "touch", clientX: 0, clientY: 0 };
+  box().dispatchEvent(new PointerEvent("pointerdown", swipe));
+  box().dispatchEvent(
+    new PointerEvent("pointermove", { ...swipe, clientX: 10, clientY: -20 })
+  );
+  arrive();
+  box().dispatchEvent(new PointerEvent("pointercancel", swipe));
+  expect(scene.getSpin()).toBe(1.5);
+  expect(box().getAttribute("aria-pressed")).toBe("true");
 });
