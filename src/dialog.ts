@@ -65,6 +65,7 @@ export function attachCases(
   const detailsCache = new Map<string, Promise<CaseBackDetails>>();
   let viewer: Promise<CaseViewer> | null = null;
   let active: HTMLElement | null = null;
+  let waiting: HTMLElement | null = null;
   let warmTimer = 0;
 
   const details = (id: string) => {
@@ -91,13 +92,25 @@ export function attachCases(
     return viewer;
   };
 
+  const dismiss = (trigger: HTMLElement) => {
+    dialog.close();
+    trigger.focus({ preventScroll: true });
+  };
+
   const close = () => {
-    viewer?.then((loaded) => loaded.requestClose(), ignore);
+    if (waiting) {
+      const trigger = waiting;
+      waiting = null;
+      dismiss(trigger);
+    } else if (active) {
+      viewer?.then((loaded) => loaded.requestClose(), ignore);
+    }
   };
 
   const onLoadError = (error: unknown) => {
     if (signal.aborted) return;
     viewer = null;
+    waiting = null;
     dialog.close();
     options.onError?.(error);
   };
@@ -139,8 +152,7 @@ export function attachCases(
         trigger.classList.remove(LIFTED);
         if (active !== trigger) return;
         active = null;
-        dialog.close();
-        trigger.focus({ preventScroll: true });
+        dismiss(trigger);
       },
       onStep: (direction) => {
         const next = neighbour(trigger, direction);
@@ -152,11 +164,22 @@ export function attachCases(
   };
 
   const open = (trigger: HTMLElement) => {
-    if (!itemOf(trigger) || dialog.open) return;
+    const item = itemOf(trigger);
+    if (!item || dialog.open) return;
     clearTimeout(warmTimer);
+    waiting = trigger;
     dialog.dataset.state = "loading";
+    dialog.setAttribute("aria-label", item.title);
     dialog.showModal();
-    loadViewer().then((loaded) => show(loaded, trigger), onLoadError);
+    loadViewer().then((loaded) => {
+      if (waiting !== trigger) return;
+      if (!itemOf(trigger)) {
+        close();
+        return;
+      }
+      waiting = null;
+      show(loaded, trigger);
+    }, onLoadError);
   };
 
   const bind = (trigger: HTMLElement) => {
@@ -202,7 +225,9 @@ export function attachCases(
   dialog.addEventListener(
     "click",
     (event) => {
-      if ((event.target as Element).closest("[data-case-close]")) close();
+      const pressed = (event.target as Element).closest("[data-case-close]");
+      const loading = dialog.dataset.state === "loading";
+      if (pressed || (loading && event.detail < 2)) close();
     },
     { signal }
   );
@@ -215,6 +240,7 @@ export function attachCases(
     destroy() {
       listeners.abort();
       clearTimeout(warmTimer);
+      waiting = null;
       viewer?.then((loaded) => loaded.destroy(), ignore);
       for (const trigger of triggers) {
         trigger.classList.remove(LIFTED);

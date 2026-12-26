@@ -8,6 +8,20 @@ const button = (id: string) =>
   document.querySelector<HTMLElement>(`[data-game="${id}"]`)!;
 const dialog = () => document.querySelector("dialog")!;
 
+const closeButton = () =>
+  dialog().querySelector<HTMLElement>("[data-case-close]")!;
+const pressEscape = () =>
+  dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+
+const holdScript = () => {
+  const script = Promise.withResolvers<void>();
+  loader.script = script.promise;
+  return async () => {
+    script.resolve();
+    await settle();
+  };
+};
+
 const attach = (
   extra: Partial<Parameters<typeof attachCases>[1]> = {},
   target = "[data-game]"
@@ -109,4 +123,102 @@ test("destroying while loading leaves nothing behind", async () => {
   button("a").click();
   await settle();
   expect(loader.viewers).toHaveLength(0);
+});
+
+const dismissals = {
+  "the escape key": pressEscape,
+  "the close button": () => closeButton().click(),
+  "a click outside": () => dialog().click(),
+  "a native close": () => dialog().close(),
+  "close()": (cases: ReturnType<typeof attach>) => cases.close(),
+};
+
+for (const [name, dismiss] of Object.entries(dismissals)) {
+  test(`${name} dismisses the dialog while the viewer loads`, async () => {
+    const release = holdScript();
+    const cases = attach();
+    button("a").click();
+    await settle();
+    expect(dialog().open).toBe(true);
+    dismiss(cases);
+    await settle();
+    expect(dialog().open).toBe(false);
+    expect(document.activeElement).toBe(button("a"));
+    await release();
+    expect(dialog().open).toBe(false);
+    expect(loader.viewers[0].shown).toHaveLength(0);
+    cases.destroy();
+  });
+
+  test(`${name} dismisses the dialog while the cover loads`, async () => {
+    loader.slowCovers = true;
+    const cases = attach();
+    button("a").click();
+    await settle();
+    expect(loader.viewers[0].shown).toHaveLength(1);
+    expect(dialog().dataset.state).toBe("loading");
+    dismiss(cases);
+    await settle();
+    expect(dialog().open).toBe(false);
+    expect(document.activeElement).toBe(button("a"));
+    cases.destroy();
+  });
+}
+
+test("double-clicking a trigger leaves the dialog open while loading", async () => {
+  const release = holdScript();
+  const cases = attach();
+  button("a").click();
+  dialog().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+  await release();
+  expect(dialog().dataset.state).toBe("ready");
+  expect(dialog().open).toBe(true);
+  cases.destroy();
+});
+
+test("the dialog is labelled and shows its close button while loading", async () => {
+  const styles = document.createElement("style");
+  styles.textContent = await Bun.file("src/styles.css").text();
+  document.body.append(styles);
+  const release = holdScript();
+  loader.slowCovers = true;
+  const cases = attach();
+  expect(getComputedStyle(closeButton()).opacity).toBe("0");
+  button("a").click();
+  for (const step of [settle, release]) {
+    await step();
+    expect(dialog().dataset.state).toBe("loading");
+    expect(dialog().getAttribute("aria-label")).toBe("Game a");
+    expect(getComputedStyle(closeButton()).opacity).toBe("1");
+  }
+  cases.destroy();
+});
+
+for (const next of ["a", "b"]) {
+  test(`opening ${next} after dismissing a shows it once`, async () => {
+    const release = holdScript();
+    const cases = attach();
+    button("a").click();
+    pressEscape();
+    button(next).click();
+    await settle();
+    expect(dialog().open).toBe(true);
+    expect(dialog().getAttribute("aria-label")).toBe(`Game ${next}`);
+    await release();
+    expect(dialog().open).toBe(true);
+    expect(dialog().dataset.state).toBe("ready");
+    expect(loader.viewers[0].shown.map(({ item }) => item.id)).toEqual([next]);
+    cases.destroy();
+  });
+}
+
+test("the dialog closes if its game is gone when the viewer arrives", async () => {
+  const release = holdScript();
+  const cases = attach();
+  button("a").click();
+  delete button("a").dataset.game;
+  await release();
+  expect(dialog().open).toBe(false);
+  expect(loader.viewers[0].shown).toHaveLength(0);
+  cases.destroy();
 });

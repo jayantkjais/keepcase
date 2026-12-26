@@ -68,16 +68,20 @@ export class FakeViewer implements CaseViewer {
     const previous = this.shown[this.shown.length - 1];
     this.shown.push({ item: shown, hooks });
     previous?.hooks.onClosed?.();
-    hooks.onShown?.();
+    if (!loader.slowCovers) hooks.onShown?.();
   }
 }
 
 export const loader = {
   viewers: [] as FakeViewer[],
   error: null as Error | null,
+  script: null as Promise<void> | null,
+  slowCovers: false,
   reset() {
     loader.viewers = [];
     loader.error = null;
+    loader.script = null;
+    loader.slowCovers = false;
     watching.clear();
     document.body.replaceChildren();
   },
@@ -85,6 +89,7 @@ export const loader = {
 
 await mock.module("../src/load", () => ({
   async loadCreateCaseViewer() {
+    await loader.script;
     if (loader.error) throw loader.error;
     return (container: HTMLElement, options: CaseViewerOptions) => {
       const viewer = new FakeViewer(container, options);
