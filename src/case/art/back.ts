@@ -26,9 +26,6 @@ const THUMB_FALLBACKS: [[number, number], number][] = [
   [[0.5, 0.25], 2.4],
 ];
 
-let washCanvas: HTMLCanvasElement | null = null;
-let washCtx: CanvasRenderingContext2D | null = null;
-
 function drawCaption(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -78,10 +75,7 @@ function drawWash(
   w: number,
   h: number
 ) {
-  if (!washCanvas || !washCtx) {
-    [washCanvas, washCtx] = createSurface(12, 17);
-  }
-  washCtx.clearRect(0, 0, 12, 17);
+  const [washCanvas, washCtx] = createSurface(12, 17);
   washCtx.drawImage(img, 0, 0, 12, 17);
   ctx.save();
   ctx.globalAlpha = 0.5;

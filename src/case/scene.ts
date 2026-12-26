@@ -105,8 +105,9 @@ export function createCaseScene(
   const canvas = renderer.domElement;
   const scene = new Scene();
   const camera = createCamera();
-  const studio = buildStudio(renderer);
-  const sparks = buildStudio(renderer, { sparks: true });
+  let studio = buildStudio(renderer);
+  let sparks = buildStudio(renderer, { sparks: true });
+  const sparkLight = { value: sparks.texture };
   const keyLight = createKeyLight();
   scene.environment = studio.texture;
   scene.add(keyLight);
@@ -120,9 +121,9 @@ export function createCaseScene(
   const shared = createSharedMaterials(
     surfaces,
     { base: occlusion.base.texture, lid: occlusion.lid.texture },
-    sparks.texture
+    sparkLight
   );
-  const materials = createCaseMaterials(shared, surfaces, sparks.texture);
+  const materials = createCaseMaterials(shared, surfaces, sparkLight);
   const rig = buildCaseRig(geometries, shared, materials);
   scene.add(rig.contactShadow, rig.stage);
 
@@ -133,6 +134,8 @@ export function createCaseScene(
 
   let pendingLabel: (() => void) | null = null;
   let labelSession = 0;
+  let drawings: Partial<Record<"spine" | "back" | "label", () => void>> = {};
+  let restores = 0;
   let width = 1;
   let height = 1;
   let fit = 1;
@@ -329,6 +332,23 @@ export function createCaseScene(
     raf = requestAnimationFrame(tick);
   };
 
+  const restoreContext = () => {
+    const { base, lid } = occlusion;
+    restores++;
+    surfaces.redraw();
+    for (const draw of Object.values(drawings)) draw();
+    studio.dispose();
+    sparks.dispose();
+    studio = buildStudio(renderer);
+    sparks = buildStudio(renderer, { sparks: true });
+    scene.environment = studio.texture;
+    sparkLight.value = sparks.texture;
+    bakeOcclusion(renderer, geometries.base, 1, surfaces.baseRelief, base);
+    bakeOcclusion(renderer, geometries.lid, -1, surfaces.lidRelief, lid);
+    invalidate();
+  };
+  canvas.addEventListener("webglcontextrestored", restoreContext);
+
   const cancelLoop = () => {
     if (!raf) return;
     cancelAnimationFrame(raf);
@@ -389,7 +409,9 @@ export function createCaseScene(
 
   const prepareArt = ({ item, cover, spine, foil }: CaseArt) => {
     const coverTex = coverTexture(cover);
-    const spineTex = spineTexture(spine, item, fonts);
+    const drawSpine = () => spineTexture(spine, item, fonts);
+    const spineTex = drawSpine();
+    const preparedAt = restores;
     const foilTex = foil ? coverTexture(foil) : null;
     for (const texture of [coverTex, spineTex, foilTex]) {
       if (texture) renderer.initTexture(texture);
@@ -408,12 +430,18 @@ export function createCaseScene(
         foilTex,
         item.color ?? DEFAULT_BACK_COLOR
       );
+      const redrawSpine = () => materials.setSpine(drawSpine());
+      if (preparedAt !== restores) redrawSpine();
+      drawings = { spine: redrawSpine };
       const session = ++labelSession;
       pendingLabel = () => {
         void discImages.then(([logo, art]) => {
           if (!active || disposed || session !== labelSession) return;
-          const { map, surface } = labelTextures(item, { logo, art }, fonts);
-          materials.setLabel(map, surface);
+          drawings.label = () => {
+            const { map, surface } = labelTextures(item, { logo, art }, fonts);
+            materials.setLabel(map, surface);
+          };
+          drawings.label();
           invalidate();
         });
       };
@@ -564,7 +592,9 @@ export function createCaseScene(
       images: BackImages
     ) {
       if (!active || disposed) return;
-      materials.setBack(backTexture(img, item, details, images, fonts));
+      drawings.back = () =>
+        materials.setBack(backTexture(img, item, details, images, fonts));
+      drawings.back();
       invalidate();
     },
 
@@ -633,6 +663,7 @@ export function createCaseScene(
 
     hideCase() {
       pendingLabel = null;
+      drawings = {};
       swap = null;
       onArrived = null;
       labelSession++;
@@ -668,9 +699,11 @@ export function createCaseScene(
       if (disposed) return;
       disposed = true;
       pendingLabel = null;
+      drawings = {};
       labelSession++;
       active = false;
       cancelLoop();
+      canvas.removeEventListener("webglcontextrestored", restoreContext);
       materials.dispose();
       shared.dispose();
       surfaces.dispose();
