@@ -48,6 +48,7 @@ export function attachCases(
   { item: itemOf, details: fetchDetails, ...options }: AttachCasesOptions
 ): AttachedCases {
   const bound = new Map<HTMLElement, AbortController>();
+  const lifted = new Set<HTMLElement>();
   let triggers: HTMLElement[] = [];
   const dialog =
     options.dialog ??
@@ -133,6 +134,11 @@ export function attachCases(
     if (item) loaded.preload(item);
   };
 
+  const restoreTrigger = (trigger: HTMLElement) => {
+    trigger.classList.remove(LIFTED);
+    lifted.delete(trigger);
+  };
+
   const show = (loaded: CaseViewer, trigger: HTMLElement) => {
     const item = itemOf(trigger);
     if (!item) return;
@@ -141,7 +147,9 @@ export function attachCases(
     dialog.setAttribute("aria-label", item.title);
     loaded.show(item, () => trigger.getBoundingClientRect(), {
       onShown: () => {
+        if (signal.aborted) return;
         trigger.classList.add(LIFTED);
+        lifted.add(trigger);
         dialog.dataset.state = "ready";
         preload(loaded, neighbour(trigger, 1));
         preload(loaded, neighbour(trigger, -1));
@@ -151,10 +159,10 @@ export function attachCases(
       },
       onClosed: () => {
         if (active !== session) {
-          if (active?.trigger !== trigger) trigger.classList.remove(LIFTED);
+          if (active?.trigger !== trigger) restoreTrigger(trigger);
           return;
         }
-        trigger.classList.remove(LIFTED);
+        restoreTrigger(trigger);
         active = null;
         dismiss(trigger);
       },
@@ -247,9 +255,7 @@ export function attachCases(
       clearTimeout(warmTimer);
       waiting = null;
       viewer?.then((loaded) => loaded.destroy(), ignore);
-      for (const trigger of triggers) {
-        trigger.classList.remove(LIFTED);
-      }
+      for (const trigger of lifted) restoreTrigger(trigger);
       setTriggers([]);
       root.remove();
       if (options.dialog) dialog.close();

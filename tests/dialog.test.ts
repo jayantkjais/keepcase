@@ -119,6 +119,20 @@ test("setTriggers adds, removes and never binds twice", async () => {
   cases.destroy();
 });
 
+test("destroy restores the open trigger even after it leaves the shelf", async () => {
+  const cases = attach();
+  const trigger = button("b");
+  trigger.click();
+  await settle();
+  expect(trigger.classList.contains("keepcase-lifted")).toBe(true);
+
+  cases.setTriggers([button("a"), button("c")]);
+  expect(trigger.classList.contains("keepcase-lifted")).toBe(true);
+  cases.destroy();
+
+  expect(trigger.classList.contains("keepcase-lifted")).toBe(false);
+});
+
 test("destroying while loading leaves nothing behind", async () => {
   const onError = mock(() => {});
   const cases = attach({ onError });
