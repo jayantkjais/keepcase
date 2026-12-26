@@ -128,7 +128,10 @@ test("destroying while loading leaves nothing behind", async () => {
 const dismissals = {
   "the escape key": pressEscape,
   "the close button": () => closeButton().click(),
-  "a click outside": () => dialog().click(),
+  "a click outside": () =>
+    dialog().dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail: 1 })
+    ),
   "a native close": () => dialog().close(),
   "close()": (cases: ReturnType<typeof attach>) => cases.close(),
 };
@@ -211,6 +214,37 @@ for (const next of ["a", "b"]) {
     cases.destroy();
   });
 }
+
+test("a viewer arriving before the close event shows nothing", async () => {
+  const release = holdScript();
+  const cases = attach();
+  button("a").click();
+  dialog().removeAttribute("open");
+  await release();
+  dialog().dispatchEvent(new Event("close"));
+  await settle();
+  expect(loader.viewers[0].shown).toHaveLength(0);
+  expect(document.activeElement).toBe(button("a"));
+  cases.destroy();
+});
+
+test("a late close event still puts away a case that was reopened", async () => {
+  loader.slowCovers = true;
+  const cases = attach();
+  button("a").click();
+  await settle();
+  dialog().removeAttribute("open");
+  button("a").click();
+  await settle();
+  const [viewer] = loader.viewers;
+  expect(viewer.shown).toHaveLength(2);
+  expect(dialog().open).toBe(false);
+  viewer.requestClose.mockClear();
+  dialog().dispatchEvent(new Event("close"));
+  await settle();
+  expect(viewer.requestClose).toHaveBeenCalled();
+  cases.destroy();
+});
 
 test("the dialog closes if its game is gone when the viewer arrives", async () => {
   const release = holdScript();

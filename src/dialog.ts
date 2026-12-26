@@ -65,7 +65,7 @@ export function attachCases(
   const detailsCache = new Map<string, Promise<CaseBackDetails>>();
   let viewer: Promise<CaseViewer> | null = null;
   let active: HTMLElement | null = null;
-  let waiting: HTMLElement | null = null;
+  let waiting: { trigger: HTMLElement } | null = null;
   let warmTimer = 0;
 
   const details = (id: string) => {
@@ -99,10 +99,10 @@ export function attachCases(
 
   const close = () => {
     if (waiting) {
-      const trigger = waiting;
+      const { trigger } = waiting;
       waiting = null;
       dismiss(trigger);
-    } else if (active) {
+    } else {
       viewer?.then((loaded) => loaded.requestClose(), ignore);
     }
   };
@@ -167,12 +167,13 @@ export function attachCases(
     const item = itemOf(trigger);
     if (!item || dialog.open) return;
     clearTimeout(warmTimer);
-    waiting = trigger;
+    const request = { trigger };
+    waiting = request;
     dialog.dataset.state = "loading";
     dialog.setAttribute("aria-label", item.title);
     dialog.showModal();
     loadViewer().then((loaded) => {
-      if (waiting !== trigger) return;
+      if (waiting !== request || !dialog.open) return;
       if (!itemOf(trigger)) {
         close();
         return;

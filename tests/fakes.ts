@@ -50,6 +50,7 @@ export class FakeViewer implements CaseViewer {
   setPlastic = mock((_finish: { color?: string; translucent?: boolean }) => {});
   destroy = mock(() => {});
   requestClose = mock(() => {
+    if (!this.last) return;
     const { hooks } = this.last;
     hooks.onClosing?.();
     hooks.onClosed?.();
