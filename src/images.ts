@@ -3,19 +3,10 @@ const MAX_RECENT = 96;
 const recent = new Map<string, Promise<HTMLImageElement>>();
 const persistent = new Map<string, Promise<HTMLImageElement>>();
 
-function isCrossOrigin(src: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return new URL(src, window.location.href).origin !== window.location.origin;
-  } catch {
-    return false;
-  }
-}
-
 function fetchImage(src: string) {
   const img = new Image();
   img.decoding = "async";
-  if (isCrossOrigin(src)) img.crossOrigin = "anonymous";
+  img.crossOrigin = "anonymous";
   img.src = src;
   return img.decode().then(() => img);
 }
