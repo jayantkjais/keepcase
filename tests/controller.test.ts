@@ -74,7 +74,8 @@ beforeEach(() => {
     src = "";
     crossOrigin: string | null = null;
     async decode() {
-      const blocked = this.crossOrigin !== null && withoutCors.has(this.src);
+      const cors = this.crossOrigin === "anonymous";
+      const blocked = cors && withoutCors.has(this.src);
       if (blocked || failing.has(this.src)) throw new Error("no image");
     }
   } as unknown as typeof Image;
