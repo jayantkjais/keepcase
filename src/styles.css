@@ -2,7 +2,7 @@
   position: absolute;
   inset: 0;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   outline: none;
@@ -66,6 +66,10 @@
 .keepcase-dialog[data-state="ready"]::backdrop {
   background: rgb(0 0 0 / 0.28);
   backdrop-filter: blur(3px);
+}
+
+.keepcase-dialog .keepcase-stage {
+  touch-action: none;
 }
 
 .keepcase-root {

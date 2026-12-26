@@ -22,7 +22,7 @@ In React and Svelte it also takes the [viewer hooks](viewer.md#hooks) as props.
 
 ## Controls
 
-Drag to spin, click to open, and click the disc to take it out.
+Drag to spin, click to open, and click the disc to take it out. On a touch screen, a vertical swipe on an inline case scrolls the page instead of tilting the case.
 
 | Key                | Action                                                                |
 | ------------------ | --------------------------------------------------------------------- |
